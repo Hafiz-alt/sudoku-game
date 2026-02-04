@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sudoku Game - CSP Based</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .timer {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .timer-icon {
+            font-size: 1.5em;
+        }
+
+        .difficulty {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .difficulty label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        select {
+            padding: 8px 12px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            background: white;
+            color: #333;
+        }
+
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 0;
+            border: 3px solid #333;
+            margin: 0 auto 20px;
+            max-width: 450px;
+            aspect-ratio: 1;
+            background: #333;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            border: 1px solid #999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: clamp(1rem, 3vw, 1.5rem);
+            font-weight: 600;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .cell:nth-child(3n):not(:nth-child(9n)) {
+            border-right: 3px solid #333;
+        }
+
+        .cell:nth-child(n+19):nth-child(-n+27),
+        .cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 3px solid #333;
+        }
+
+        .cell.prefilled {
+            background: #f0f0f0;
+            color: #333;
+            cursor: not-allowed;
+            font-weight: 700;
+        }
+
+        .cell input {
+            width: 100%;
+            height: 100%;
+            border: none;
+            text-align: center;
+            font-size: inherit;
+            font-weight: inherit;
+            background: transparent;
+            color: #667eea;
+            outline: none;
+        }
+
+        .cell input:focus {
+            background: #fff9e6;
+        }
+
+        .cell.error {
+            background: #ffe6e6;
+            animation: shake 0.3s;
+        }
+
+        .cell.highlighted {
+            background: #e6f3ff;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(17, 153, 142, 0.4);
+        }
+
+        .message {
+            text-align: center;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            font-weight: 600;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+        }
+
+        .message.show {
+            display: block;
+            animation: slideIn 0.5s;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 15px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Sudoku Game</h1>
+        <p class="subtitle">CSP-Based Constraint Validation</p>
+
+        <div class="controls">
+            <div class="timer">
+                <span class="timer-icon">⏱️</span>
+                <span id="timer">00:00</span>
+            </div>
+            <div class="difficulty">
+                <label for="difficulty">Difficulty:</label>
+                <select id="difficulty">
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="message" class="message"></div>
+
+        <div id="sudoku-grid" class="sudoku-grid"></div>
+
+        <div class="buttons">
+            <button class="btn-success" onclick="checkSolution()">✓ Check Solution</button>
+            <button class="btn-primary" onclick="newGame()">🎮 New Game</button>
+            <button class="btn-secondary" onclick="resetGame()">↺ Reset</button>
+            <button class="btn-secondary" onclick="getHint()">💡 Hint</button>
+        </div>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="filled">0</div>
+                <div class="stat-label">Filled</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="remaining">81</div>
+                <div class="stat-label">Remaining</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="mistakes">0</div>
+                <div class="stat-label">Mistakes</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let grid = Array(9).fill().map(() => Array(9).fill(0));
+        let solution = Array(9).fill().map(() => Array(9).fill(0));
+        let initialGrid = Array(9).fill().map(() => Array(9).fill(0));
+        let timer;
+        let seconds = 0;
+        let mistakes = 0;
+
+        // Initialize game on load
+        window.onload = function() {
+            newGame();
+        };
+
+        // Timer functions
+        function startTimer() {
+            stopTimer();
+            seconds = 0;
+            timer = setInterval(() => {
+                seconds++;
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timer) {
+                clearInterval(timer);
+            }
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            document.getElementById('timer').textContent = 
+                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // CSP - Constraint Satisfaction Problem functions
+        function isValid(grid, row, col, num) {
+            // Check row constraint
+            for (let x = 0; x < 9; x++) {
+                if (grid[row][x] === num) return false;
+            }
+
+            // Check column constraint
+            for (let x = 0; x < 9; x++) {
+                if (grid[x][col] === num) return false;
+            }
+
+            // Check 3x3 box constraint
+            const startRow = row - row % 3;
+            const startCol = col - col % 3;
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    if (grid[i + startRow][j + startCol] === num) return false;
+                }
+            }
+
+            return true;
+        }
+
+        function solveSudoku(grid) {
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    if (grid[row][col] === 0) {
+                        for (let num = 1; num <= 9; num++) {
+                            if (isValid(grid, row, col, num)) {
+                                grid[row][col] = num;
+                                if (solveSudoku(grid)) {
+                                    return true;
+                                }
+                                grid[row][col] = 0;
+                            }
+                        }
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function generateSudoku(difficulty) {
+            // Create a valid complete Sudoku
+            grid = Array(9).fill().map(() => Array(9).fill(0));
+            
+            // Fill diagonal 3x3 boxes
+            for (let i = 0; i < 9; i += 3) {
+                fillBox(i, i);
+            }
+            
+            // Solve the rest
+            solveSudoku(grid);
+            
+            // Store solution
+            solution = grid.map(row => [...row]);
+            
+            // Remove numbers based on difficulty
+            const cellsToRemove = {
+                'easy': 35,
+                'medium': 45,
+                'hard': 55
+            }[difficulty];
+            
+            let removed = 0;
+            while (removed < cellsToRemove) {
+                const row = Math.floor(Math.random() * 9);
+                const col = Math.floor(Math.random() * 9);
+                if (grid[row][col] !== 0) {
+                    grid[row][col] = 0;
+                    removed++;
+                }
+            }
+            
+            initialGrid = grid.map(row => [...row]);
+        }
+
+        function fillBox(row, col) {
+            const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+            shuffle(numbers);
+            let idx = 0;
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    grid[row + i][col + j] = numbers[idx++];
+                }
+            }
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // Render grid
+        function renderGrid() {
+            const gridElement = document.getElementById('sudoku-grid');
+            gridElement.innerHTML = '';
+
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    
+                    if (initialGrid[i][j] !== 0) {
+                        cell.classList.add('prefilled');
+                        cell.textContent = initialGrid[i][j];
+                    } else {
+                        const input = document.createElement('input');
+                        input.type = 'text';
+                        input.maxLength = 1;
+                        input.value = grid[i][j] !== 0 ? grid[i][j] : '';
+                        
+                        input.addEventListener('input', function(e) {
+                            const value = e.target.value;
+                            if (value && (!/^[1-9]$/.test(value))) {
+                                e.target.value = '';
+                                return;
+                            }
+                            grid[i][j] = value ? parseInt(value) : 0;
+                            updateStats();
+                            validateCell(i, j, cell);
+                        });
+
+                        input.addEventListener('focus', function() {
+                            highlightRelated(i, j);
+                        });
+
+                        input.addEventListener('blur', function() {
+                            clearHighlights();
+                        });
+
+                        cell.appendChild(input);
+                    }
+                    
+                    gridElement.appendChild(cell);
+                }
+            }
+            updateStats();
+        }
+
+        function validateCell(row, col, cellElement) {
+            const num = grid[row][col];
+            if (num === 0) {
+                cellElement.classList.remove('error');
+                return;
+            }
+
+            // Temporarily remove the number to check validity
+            const temp = grid[row][col];
+            grid[row][col] = 0;
+            
+            if (!isValid(grid, row, col, temp)) {
+                cellElement.classList.add('error');
+                mistakes++;
+                document.getElementById('mistakes').textContent = mistakes;
+            } else {
+                cellElement.classList.remove('error');
+            }
+            
+            grid[row][col] = temp;
+        }
+
+        function highlightRelated(row, col) {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach((cell, index) => {
+                const r = Math.floor(index / 9);
+                const c = index % 9;
+                if (r === row || c === col || 
+                    (Math.floor(r / 3) === Math.floor(row / 3) && 
+                     Math.floor(c / 3) === Math.floor(col / 3))) {
+                    cell.classList.add('highlighted');
+                }
+            });
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.cell').forEach(cell => {
+                cell.classList.remove('highlighted');
+            });
+        }
+
+        function updateStats() {
+            let filled = 0;
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    if (grid[i][j] !== 0) filled++;
+                }
+            }
+            document.getElementById('filled').textContent = filled;
+            document.getElementById('remaining').textContent = 81 - filled;
+        }
+
+        function checkSolution() {
+            let isComplete = true;
+            let isCorrect = true;
+
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    if (grid[i][j] === 0) {
+                        isComplete = false;
+                    } else if (grid[i][j] !== solution[i][j]) {
+                        isCorrect = false;
+                    }
+                }
+            }
+
+            const messageEl = document.getElementById('message');
+            
+            if (!isComplete) {
+                showMessage('Please complete all cells first!', 'error');
+            } else if (!isCorrect) {
+                showMessage('Some cells are incorrect. Keep trying!', 'error');
+            } else {
+                stopTimer();
+                showMessage(`🎉 Congratulations! You solved it in ${document.getElementById('timer').textContent} with ${mistakes} mistake(s)!`, 'success');
+            }
+        }
+
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message ${type} show`;
+            setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, 4000);
+        }
+
+        function newGame() {
+            const difficulty = document.getElementById('difficulty').value;
+            generateSudoku(difficulty);
+            renderGrid();
+            startTimer();
+            mistakes = 0;
+            document.getElementById('mistakes').textContent = mistakes;
+            document.getElementById('message').classList.remove('show');
+        }
+
+        function resetGame() {
+            grid = initialGrid.map(row => [...row]);
+            renderGrid();
+            startTimer();
+            mistakes = 0;
+            document.getElementById('mistakes').textContent = mistakes;
+            document.getElementById('message').classList.remove('show');
+        }
+
+        function getHint() {
+            // Find an empty cell and fill it with the solution
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    if (grid[i][j] === 0 && initialGrid[i][j] === 0) {
+                        grid[i][j] = solution[i][j];
+                        renderGrid();
+                        showMessage('Hint provided! Check the highlighted cell.', 'success');
+                        return;
+                    }
+                }
+            }
+            showMessage('No more hints available!', 'error');
+        }
+    </script>
+</body>
+</html>
